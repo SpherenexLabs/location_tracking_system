@@ -461,6 +461,47 @@ function AdminDashboard() {
     // In a real implementation, this would integrate with a SIP/VoIP service
   };
 
+  // WhatsApp Audio Call Integration
+  const initiateWhatsAppCall = (userPhone) => {
+    if (!userPhone || userPhone === 'Not provided') {
+      alert('❌ User phone number not available for WhatsApp call');
+      return;
+    }
+    
+    // Clean phone number (remove spaces, hyphens, etc.)
+    const cleanPhone = userPhone.replace(/[^\d+]/g, '');
+    
+    // WhatsApp audio call URL - opens WhatsApp with the user ready for audio call
+    const whatsappURL = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=🚨%20Emergency%20Response%20Team%20-%20Safety%20Check%20Call`;
+    
+    console.log('🟢 Opening WhatsApp for audio call:', cleanPhone);
+    
+    // Open WhatsApp in new tab/window (will open app on mobile)
+    window.open(whatsappURL, '_blank');
+    
+    // Log the WhatsApp call attempt
+    logCallStatus('whatsapp_initiated');
+  };
+
+  // Direct Phone Call Integration
+  const initiateDirectCall = () => {
+    // Admin phone number - this should be configured in your system
+    const adminPhone = '+1234567890'; // Replace with actual admin phone number
+    
+    // Use tel: protocol to open native phone app
+    const telURL = `tel:${adminPhone}`;
+    
+    console.log('📞 Initiating direct phone call to admin:', adminPhone);
+    
+    // This will open the phone app on mobile devices
+    window.location.href = telURL;
+    
+    // Alternative method that works better on some devices
+    const phoneLink = document.createElement('a');
+    phoneLink.href = telURL;
+    phoneLink.click();
+  };
+
   const logCallStatus = async (status) => {
     if (!activeCall) return;
     
@@ -470,7 +511,8 @@ function AdminDashboard() {
       status: status,
       duration: Math.floor((new Date() - new Date(activeCall.startTime)) / 1000),
       adminEmail: localStorage.getItem('adminEmail'),
-      verificationData: verificationData
+      verificationData: verificationData,
+      callMethod: status === 'whatsapp_initiated' ? 'WhatsApp Audio' : 'Traditional Call'
     };
     
     try {
@@ -1430,27 +1472,58 @@ function AdminDashboard() {
             
             <div className="call-controls">
               {!callStatus && (
-                <div className="status-buttons">
-                  <h3>📋 Log Call Status:</h3>
-                  <button 
-                    className="status-btn answered-btn"
-                    onClick={() => logCallStatus('answered')}
-                  >
-                    ✅ Answered
-                  </button>
-                  <button 
-                    className="status-btn missed-btn"
-                    onClick={() => logCallStatus('missed')}
-                  >
-                    ❌ Missed
-                  </button>
-                  <button 
-                    className="status-btn unreachable-btn"
-                    onClick={() => logCallStatus('not_reachable')}
-                  >
-                    📵 Not Reachable
-                  </button>
-                </div>
+                <>
+                  <div className="calling-options">
+                    <h3>📞 Choose Calling Method:</h3>
+                    <div className="call-method-buttons">
+                      <button 
+                        className="call-method-btn whatsapp-btn"
+                        onClick={() => initiateWhatsAppCall(activeCall.userPhone)}
+                        disabled={!activeCall.userPhone || activeCall.userPhone === 'Not provided'}
+                      >
+                        🟢 WhatsApp Audio Call
+                      </button>
+                      <button 
+                        className="call-method-btn admin-call-btn"
+                        onClick={initiateDirectCall}
+                      >
+                        📞 Direct Admin Call
+                      </button>
+                    </div>
+                    <div className="call-instructions">
+                      <p className="instruction-text">
+                        <span className="instruction-icon">💡</span>
+                        <strong>WhatsApp:</strong> Opens WhatsApp for audio call to user
+                      </p>
+                      <p className="instruction-text">
+                        <span className="instruction-icon">📱</span>
+                        <strong>Direct Call:</strong> Opens phone app for admin emergency line
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="status-buttons">
+                    <h3>📋 Log Call Status:</h3>
+                    <button 
+                      className="status-btn answered-btn"
+                      onClick={() => logCallStatus('answered')}
+                    >
+                      ✅ Answered
+                    </button>
+                    <button 
+                      className="status-btn missed-btn"
+                      onClick={() => logCallStatus('missed')}
+                    >
+                      ❌ Missed
+                    </button>
+                    <button 
+                      className="status-btn unreachable-btn"
+                      onClick={() => logCallStatus('not_reachable')}
+                    >
+                      📵 Not Reachable
+                    </button>
+                  </div>
+                </>
               )}
               
               {callStatus && (

@@ -50,6 +50,9 @@ function UserHome() {
   // Active Ticket Photo Alert States
   const [showActiveTicketAlert, setShowActiveTicketAlert] = useState(false);
   const [activeTicketId, setActiveTicketId] = useState(null);
+  
+  // Manual Update States
+  const [isManualUpdating, setIsManualUpdating] = useState(false);
 
   // Fetch user's tickets and safety photos on component mount
   useEffect(() => {
@@ -564,6 +567,98 @@ function UserHome() {
     }
   };
 
+  // Manual location and photo update (works without safety mode)
+  const handleManualLocationPhotoUpdate = async () => {
+    if (!auth.currentUser) {
+      showToast('Please log in to update location/photo ❌', 'error');
+      return;
+    }
+
+    if (isManualUpdating) {
+      showToast('Update already in progress... ⏳', 'warning');
+      return;
+    }
+
+    try {
+      setIsManualUpdating(true);
+      showToast('📍 Getting current location...', 'info');
+      
+      // Get current location
+      const location = await getCurrentLocation();
+      setCurrentLocation(location);
+      
+      showToast('📍 Saving location to database...', 'info');
+      
+      // Save location to Firebase
+      await push(dbRef(database, 'Location_tracking_system/live_locations'), {
+        userId: auth.currentUser.uid,
+        userEmail: auth.currentUser.email,
+        ...location,
+        timestamp: new Date().toISOString(),
+        type: 'manual_update'
+      });
+      
+      showToast('📍 Location updated! Now select a photo...', 'success');
+      
+      // Trigger file input for photo
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'image/*';
+      fileInput.capture = 'environment';
+      
+      fileInput.onchange = async (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          showToast('📷 Uploading safety photo...', 'info');
+          
+          const reader = new FileReader();
+          reader.onload = async (event) => {
+            try {
+              const photoData = {
+                userId: auth.currentUser.uid,
+                userEmail: auth.currentUser.email,
+                photoData: event.target.result,
+                timestamp: new Date().toISOString(),
+                location: location,
+                type: 'manual_safety_photo',
+                fileName: file.name
+              };
+              
+              await push(dbRef(database, 'Location_tracking_system/safety_photos'), photoData);
+              showToast('✅ Location & Photo updated successfully!', 'success');
+              setIsManualUpdating(false);
+            } catch (error) {
+              showToast('Failed to upload photo ❌', 'error');
+              console.error('Photo upload error:', error);
+              setIsManualUpdating(false);
+            }
+          };
+          reader.readAsDataURL(file);
+        } else {
+          // User cancelled photo selection
+          showToast('📍 Location updated (no photo selected)', 'success');
+          setIsManualUpdating(false);
+        }
+      };
+      
+      // Handle case where user cancels file dialog
+      fileInput.onclick = () => {
+        setTimeout(() => {
+          if (!fileInput.files.length) {
+            setIsManualUpdating(false);
+          }
+        }, 1000);
+      };
+      
+      fileInput.click();
+      
+    } catch (error) {
+      showToast('Failed to update location ❌', 'error');
+      console.error('Location update error:', error);
+      setIsManualUpdating(false);
+    }
+  };
+
   const showToast = (message, type = 'info') => {
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
@@ -749,7 +844,14 @@ function UserHome() {
               </ul>
               <img src="https://www.safetydetectives.com/wp-content/uploads/2025/04/womens-safety-research-27.png" alt="Safety Infographic" className="infographic" />
             </div>
-            <button className="home-btn" style={{marginTop: 16}}>Update Location/Photo</button>
+            <button 
+              className="home-btn" 
+              style={{marginTop: 16}}
+              onClick={handleManualLocationPhotoUpdate}
+              disabled={isManualUpdating}
+            >
+              {isManualUpdating ? '⏳ Updating...' : '📍 Update Location/Photo'}
+            </button>
             <button className="home-btn" onClick={openProfileModal}>See Profile</button>
           </div>
           
